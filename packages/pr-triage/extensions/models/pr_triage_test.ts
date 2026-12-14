@@ -1,7 +1,9 @@
 import { assertEquals, assertMatch, assertThrows } from "@std/assert";
 import { deriveBoard, Settings } from "./pr_triage.ts";
 import { createHandler, webhookBridge } from "./server.ts";
+import { BoardSchema } from "./board_schema.ts";
 import { report } from "../reports/pr_triage_dashboard.ts";
+import { enrichBoardWithTours } from "../reports/dashboard.ts";
 
 const origin = "http://127.0.0.1:8765";
 const at = "2026-01-01T00:00:00Z";
@@ -227,4 +229,48 @@ Deno.test("webhook bridge forwards exactly the signed request bytes and never gu
     controller.abort();
     await server.finished;
   }
+});
+
+Deno.test("a same-numbered PR from another repo links to its own repo, has no actions, and skips number-keyed state", async () => {
+  const own = deriveBoard([row(19, "example", "branch")], config, at);
+  const board = BoardSchema.parse({
+    ...own,
+    myPrs: [...own.myPrs, {
+      ...own.myPrs[0],
+      repo: "acme/gadgets",
+      title: "Gadget change",
+      url: "https://github.com/acme/gadgets/pull/19",
+      stackId: "acme/gadgets#19",
+      needsYou: { kind: "reply" },
+    }],
+  });
+  const handler = createHandler({
+    origin,
+    board: () => Promise.resolve(board),
+    tour: () => Promise.resolve(null),
+    action: () => Promise.resolve(new Response("queued", { status: 202 })),
+  });
+  const update = await (await handler(new Request(`${origin}/board`))).json();
+  assertEquals(update.laneCounts.my, 2);
+  assertEquals(update.laneCounts.needsyou, 0);
+  const cards: string[] = update.myLaneHtml.split("<article").slice(1);
+  const widget = cards.find((card) => card.includes("PR 19"))!;
+  const gadget = cards.find((card) => card.includes("Gadget change"))!;
+  assertMatch(widget, /data-pr="19"/);
+  assertMatch(widget, /fireTour\(19/);
+  assertMatch(gadget, /data-repo="acme\/gadgets"/);
+  assertMatch(gadget, /href="https:\/\/github\.com\/acme\/gadgets\/pull\/19"/);
+  assertMatch(gadget, />gadgets<\/span>/);
+  assertMatch(gadget, /No dashboard actions for this repo/);
+  assertEquals(
+    /data-pr=|onclick="fire|acme\/widgets\/pull/.test(gadget),
+    false,
+  );
+
+  const toured = enrichBoardWithTours(
+    board,
+    [{ prNumber: 19, pageShas: [board.myPrs[0].headSha!.slice(0, 12)] }],
+    Date.parse(at),
+  );
+  assertEquals(toured?.myPrs.map((pr) => pr.tour), ["ready", undefined]);
 });

@@ -41,6 +41,19 @@ export function githubPrUrl(repo: string, prNumber: number): string {
   return `https://github.com/${repo}/pull/${prNumber}`;
 }
 
+/**
+ * The row's repo when it differs from the board's. Actions, tours, and fix
+ * preparation address a PR by number within the board's repo, so a row from
+ * another repo renders as a status card with no actions and never joins that
+ * number-keyed state.
+ */
+export function otherRepoOf(
+  row: { repo?: string },
+  boardRepo: string,
+): string | undefined {
+  return row.repo && row.repo !== boardRepo ? row.repo : undefined;
+}
+
 /** Render only canonical issue links already resolved by the board model. */
 function renderIssueLinks(issues: IssueLink[] | undefined): string {
   if (!issues?.length) return "";
@@ -670,14 +683,28 @@ function renderMyPrCard(
   const expandHint = standalone
     ? `<span class="stack-expand-hint">(tap to expand)</span>`
     : "";
-  const prUrl = githubPrUrl(repo, row.prNumber);
+  // A card from another repo omits data-pr, which the page script uses to
+  // route every action and status update by PR number.
+  const otherRepo = otherRepoOf(row, repo);
+  const prUrl = githubPrUrl(otherRepo ?? repo, row.prNumber);
+  const repoPill = otherRepo
+    ? `<span class="pill pill-repo">${esc(otherRepo.split("/").pop())}</span>`
+    : "";
+  const idAttr = otherRepo
+    ? `data-repo="${esc(otherRepo)}"`
+    : `data-pr="${row.prNumber}"`;
+  const actions = otherRepo
+    ? `<span class="no-actions" title="Dashboard actions only run against ${
+      esc(repo)
+    }">No dashboard actions for this repo</span>`
+    : renderTourControl(row);
   const preparation = row.fixPreparation?.status === "running"
     ? `<div class="fix-preparation fix-preparation-running">⟳ Preparing selected fixes… Replies remain queued in this browser.</div>`
     : "";
   return `
       <article class="card card-slim health-${esc(h)}" data-health="${
     esc(h)
-  }" data-pr="${row.prNumber}" data-triage-instance="${
+  }" ${idAttr} data-triage-instance="${
     esc(row.triageInstance ?? "")
   }" data-head-ref="${esc(row.headRef)}">
         <header class="card-head"${expandAttr}>
@@ -693,6 +720,7 @@ function renderMyPrCard(
           ${renderPrNumber(row)}
         </header>
         <div class="card-badges">
+          ${repoPill}
           ${posPill}
           ${draftPill}
           ${reviewPill}
@@ -705,7 +733,7 @@ function renderMyPrCard(
           <a class="link-action" href="${
     esc(prUrl)
   }" target="_blank" rel="noopener">Open PR ↗</a>
-          ${renderTourControl(row)}
+          ${actions}
           ${renderIssueLinks(row.issueLinks)}
         </div>
       </article>`;
@@ -1199,6 +1227,8 @@ const STYLE = String.raw`
   .pill-reason-new{border-color:var(--cyan);color:var(--cyan);font-size:.72rem}
   .pill-reason-changed{border-color:var(--amber);color:var(--amber);font-size:.72rem}
   .pill-stack-pos{background:transparent;border-color:var(--line);color:var(--muted);font-size:.66rem;padding:.15rem .5rem}
+  .pill-repo{background:transparent;border-color:var(--cyan);color:var(--cyan);font-size:.66rem;padding:.15rem .5rem}
+  .no-actions{color:var(--muted);font-size:.72rem}
 
   section.lane{margin-top:2.1rem}
   section.lane h2{font-size:1.15rem;font-weight:800;margin:0 0 .9rem;letter-spacing:-0.01em;display:flex;align-items:center;gap:.5rem}
@@ -2443,7 +2473,11 @@ export function renderLaneBodies(
   nowMs: number = Date.now(),
   repo: string = board?.repo ?? "",
 ): LaneBodies {
-  const allMyPrs = board?.myPrs ?? [];
+  // A Needs-you card is all actions, so a row from another repo stays a
+  // status card in My PRs even if it ever carries needsYou.
+  const allMyPrs = (board?.myPrs ?? []).map((r) =>
+    otherRepoOf(r, repo) ? { ...r, needsYou: undefined } : r
+  );
   const allPeerPrs = sortByHealthThenPr(board?.peerPrs ?? []);
   const allReviewPoolPrs = sortByHealthThenPr(board?.reviewPoolPrs ?? []);
 
@@ -2706,11 +2740,18 @@ export function enrichBoardWithTours(
 ): PrBoard | null {
   if (!board) return null;
   const byPr = new Map(states.map((state) => [state.prNumber, state]));
+  // Tour pages and runs are keyed by PR number within board.repo.
   const withTour = <
-    R extends { prNumber: number; headSha?: string; tour?: TourStatus },
+    R extends {
+      prNumber: number;
+      repo?: string;
+      headSha?: string;
+      tour?: TourStatus;
+    },
   >(
     row: R,
   ): R => {
+    if (otherRepoOf(row, board.repo)) return row;
     const tour = tourStatusFor(
       row.headSha ?? "",
       byPr.get(row.prNumber),

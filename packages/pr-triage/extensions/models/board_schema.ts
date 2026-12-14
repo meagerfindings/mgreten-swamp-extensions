@@ -68,8 +68,12 @@ const IssueLinkSchema = z.object({
 
 export type IssueLink = z.infer<typeof IssueLinkSchema>;
 
+const RepoSlugSchema = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
+
 const MyPrRowSchema = z.object({
   prNumber: z.number().int().positive(),
+  /** Set only for a PR from another repo than the board's; that card is status-only. */
+  repo: RepoSlugSchema.optional(),
   title: z.string(),
   url: z.string(),
   headRef: z.string(),
@@ -236,7 +240,7 @@ const AgentFailureEventSchema = z.object({
 export const BoardSchema = z.object({
   schemaVersion: z.literal(1),
   scannedAt: z.string(),
-  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  repo: RepoSlugSchema,
   summary: BoardSummarySchema,
   myPrs: z.array(MyPrRowSchema),
   peerPrs: z.array(PeerRowSchema),

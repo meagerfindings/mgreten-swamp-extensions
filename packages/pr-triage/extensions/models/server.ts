@@ -4,6 +4,7 @@ import { DraftState } from "./review_draft.ts";
 import {
   type DashboardTheme,
   enrichBoardWithTours,
+  otherRepoOf,
   renderDashboardHtml,
   renderLaneBodies,
   type TourState,
@@ -14,12 +15,15 @@ export function boardPayload(board: PrBoard | null) {
   const mine = board?.myPrs ?? [];
   const peers = board?.peerPrs ?? [];
   const pool = board?.reviewPoolPrs ?? [];
+  const repo = board?.repo ?? "";
+  // Matches renderLaneBodies: another repo's row never enters Needs you.
   const needs = (row: (typeof mine)[number]) =>
-    row.needsYou && row.fixPreparation?.status !== "running";
+    row.needsYou && row.fixPreparation?.status !== "running" &&
+    !otherRepoOf(row, repo);
   return {
     ok: true,
     scannedAt: board?.scannedAt ?? null,
-    repo: board?.repo ?? "",
+    repo,
     summary: board?.summary,
     laneCounts: {
       my: mine.filter((row) => !needs(row)).length,
