@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@mgreten/pr-triage"
-version: "2026.11.20.1"
+version: "2026.12.14.1"
 license: MIT
 description: >-
   A browser dashboard for GitHub pull requests, stacks, CI and on-demand code tours.

@@ -901,8 +901,8 @@ packages:
   - name: '@mgreten/pr-triage'
     path: packages/pr-triage
     manifest: packages/pr-triage/manifest.yaml
-    version: 2026.11.20.1
-    contentHash: 'sha256:ab7187e0f11878cf72af636867fc47665fe8561fe7f9635f0a576378e526f1b3'
+    version: 2026.12.14.1
+    contentHash: 'sha256:80a5741fce96efb93a626b8da4605f4a9b906cb9a5c0f4a799710e17b8d54003'
     tests: deterministic
     dependsOn:
       - '@mgreten/pr-tour'
