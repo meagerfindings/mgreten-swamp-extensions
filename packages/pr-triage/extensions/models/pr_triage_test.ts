@@ -1,6 +1,6 @@
 import { assertEquals, assertMatch, assertThrows } from "@std/assert";
 import { deriveBoard, Settings } from "./pr_triage.ts";
-import { createHandler, webhookBridge } from "./server.ts";
+import { createHandler, readBoard, webhookBridge } from "./server.ts";
 import { BoardSchema } from "./board_schema.ts";
 import { report } from "../reports/pr_triage_dashboard.ts";
 import { enrichBoardWithTours } from "../reports/dashboard.ts";
@@ -231,8 +231,9 @@ Deno.test("webhook bridge forwards exactly the signed request bytes and never gu
   }
 });
 
-Deno.test("a same-numbered PR from another repo links to its own repo, has no actions, and skips number-keyed state", async () => {
+Deno.test("a same-numbered PR from another repo links and tours only itself", async () => {
   const own = deriveBoard([row(19, "example", "branch")], config, at);
+  const sha = own.myPrs[0].headSha!;
   const board = BoardSchema.parse({
     ...own,
     myPrs: [...own.myPrs, {
@@ -244,11 +245,20 @@ Deno.test("a same-numbered PR from another repo links to its own repo, has no ac
       needsYou: { kind: "reply" },
     }],
   });
+  const forwarded: [string, string][] = [];
   const handler = createHandler({
     origin,
     board: () => Promise.resolve(board),
-    tour: () => Promise.resolve(null),
-    action: () => Promise.resolve(new Response("queued", { status: 202 })),
+    tour: (file) =>
+      Promise.resolve(
+        file === "acme.gadgets.19.html"
+          ? new TextEncoder().encode("<h1>Gadget tour</h1>")
+          : null,
+      ),
+    action: (name, body) => {
+      forwarded.push([name, body]);
+      return Promise.resolve(new Response("queued", { status: 202 }));
+    },
   });
   const update = await (await handler(new Request(`${origin}/board`))).json();
   assertEquals(update.laneCounts.my, 2);
@@ -257,20 +267,53 @@ Deno.test("a same-numbered PR from another repo links to its own repo, has no ac
   const widget = cards.find((card) => card.includes("PR 19"))!;
   const gadget = cards.find((card) => card.includes("Gadget change"))!;
   assertMatch(widget, /data-pr="19"/);
-  assertMatch(widget, /fireTour\(19/);
+  assertMatch(widget, /onclick="fireTour\(19, this\)"/);
   assertMatch(gadget, /data-repo="acme\/gadgets"/);
-  assertMatch(gadget, /href="https:\/\/github\.com\/acme\/gadgets\/pull\/19"/);
+  assertMatch(
+    gadget,
+    /href="https:\/\/github\.com\/acme\/gadgets\/pull\/19"/,
+  );
   assertMatch(gadget, />gadgets<\/span>/);
-  assertMatch(gadget, /No dashboard actions for this repo/);
+  assertMatch(gadget, /onclick="fireTour\(19, this, 'acme\/gadgets'\)"/);
+  assertMatch(gadget, /data-tour-key="acme\/gadgets#19"/);
+  assertEquals(gadget.match(/onclick="fire/g)?.length, 1);
+  assertEquals(/data-pr=|acme\/widgets\/pull/.test(gadget), false);
+
   assertEquals(
-    /data-pr=|onclick="fire|acme\/widgets\/pull/.test(gadget),
-    false,
+    (await handler(new Request(`${origin}/tours/acme.gadgets.19.html`)))
+      .status,
+    200,
+  );
+  assertEquals(
+    (await handler(new Request(`${origin}/tours/acme.gadgets.19.json`)))
+      .status,
+    404,
   );
 
   const toured = enrichBoardWithTours(
     board,
-    [{ prNumber: 19, pageShas: [board.myPrs[0].headSha!.slice(0, 12)] }],
+    [{ prNumber: 19, repo: "acme/gadgets", pageShas: [sha.slice(0, 12)] }],
     Date.parse(at),
   );
-  assertEquals(toured?.myPrs.map((pr) => pr.tour), ["ready", undefined]);
+  assertEquals(toured?.myPrs.map((pr) => pr.tour), [undefined, "ready"]);
+  const apiToured = enrichBoardWithTours(
+    board,
+    [{ prNumber: 19, pageShas: [sha.slice(0, 12)] }],
+    Date.parse(at),
+  );
+  assertEquals(apiToured?.myPrs.map((pr) => pr.tour), ["ready", undefined]);
+
+  const dir = await Deno.makeTempDir();
+  try {
+    await Deno.writeTextFile(`${dir}/board.json`, JSON.stringify(board));
+    await Deno.mkdir(`${dir}/tours`);
+    await Deno.writeTextFile(
+      `${dir}/tours/acme.gadgets.19-${sha.slice(0, 12)}.html`,
+      "",
+    );
+    const read = await readBoard(dir, `${dir}/tours`);
+    assertEquals(read?.myPrs.map((pr) => pr.tour), [undefined, "ready"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });

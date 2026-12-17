@@ -8,6 +8,7 @@ import {
   renderDashboardHtml,
   renderLaneBodies,
   type TourState,
+  tourStateKey,
 } from "../reports/dashboard.ts";
 
 /** Return the lane fragments used to refresh the board without losing drafts. */
@@ -100,9 +101,11 @@ export function createHandler(
           return Response.json({ review: null, draftId: null }, { headers });
         }
       }
-      const tour = /^\/tours\/([1-9]\d*(?:-[0-9a-f]{12})?\.html)$/.exec(
-        url.pathname,
-      );
+      // <pr>.html, or <owner>.<repo>.<pr>.html for another repo's PR; either
+      // may carry a -<sha12> suffix.
+      const tour =
+        /^\/tours\/((?:[A-Za-z0-9-]+\.[\w.-]+\.)?[1-9]\d*(?:-[0-9a-f]{12})?\.html)$/
+          .exec(url.pathname);
       if (tour) {
         const page = await sources.tour(tour[1]);
         if (page) return new Response(page, { headers: htmlHeaders });
@@ -250,15 +253,20 @@ export async function readBoard(
     if (error instanceof Deno.errors.NotFound) return null;
     throw error;
   }
-  const states = new Map<number, TourState>();
+  const states = new Map<string, TourState>();
   try {
     for await (const entry of Deno.readDir(toursDir)) {
-      const match = /^(\d+)-([0-9a-f]{12})\.html$/.exec(entry.name);
+      const match =
+        /^(?:([A-Za-z0-9-]+)\.([\w.-]+)\.)?(\d+)-([0-9a-f]{12})\.html$/
+          .exec(entry.name);
       if (!match || !entry.isFile) continue;
-      const prNumber = Number(match[1]);
-      const state = states.get(prNumber) ?? { prNumber, pageShas: [] };
-      state.pageShas.push(match[2]);
-      states.set(prNumber, state);
+      const prNumber = Number(match[3]);
+      const repo = match[1] ? `${match[1]}/${match[2]}` : undefined;
+      const key = tourStateKey(repo, prNumber);
+      const state = states.get(key) ??
+        { prNumber, ...(repo ? { repo } : {}), pageShas: [] };
+      state.pageShas.push(match[4]);
+      states.set(key, state);
     }
   } catch (error) {
     if (!(error instanceof Deno.errors.NotFound)) throw error;

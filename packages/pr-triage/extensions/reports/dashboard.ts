@@ -42,16 +42,33 @@ export function githubPrUrl(repo: string, prNumber: number): string {
 }
 
 /**
- * The row's repo when it differs from the board's. Actions, tours, and fix
+ * The row's repo when it differs from the board's. Actions and fix
  * preparation address a PR by number within the board's repo, so a row from
- * another repo renders as a status card with no actions and never joins that
- * number-keyed state.
+ * another repo renders as a status card whose only action is a Tour that
+ * names its repo, and never joins that number-keyed state.
  */
 export function otherRepoOf(
   row: { repo?: string },
   boardRepo: string,
 ): string | undefined {
   return row.repo && row.repo !== boardRepo ? row.repo : undefined;
+}
+
+/**
+ * The tour page file key for another repo's PR: `<owner>.<repo>.<pr>`, so
+ * its pages sit beside the board repo's `<pr>.html` without colliding. GitHub
+ * owners never contain a dot, and the PR number is always the last segment.
+ */
+export function tourPageKey(repo: string, prNumber: number): string {
+  return `${repo.replace("/", ".")}.${prNumber}`;
+}
+
+/** The key tour state is stored under: the PR number, or `owner/repo#pr` for another repo. */
+export function tourStateKey(
+  repo: string | undefined,
+  prNumber: number,
+): string {
+  return repo ? `${repo}#${prNumber}` : String(prNumber);
 }
 
 /** Render only canonical issue links already resolved by the board model. */
@@ -684,7 +701,8 @@ function renderMyPrCard(
     ? `<span class="stack-expand-hint">(tap to expand)</span>`
     : "";
   // A card from another repo omits data-pr, which the page script uses to
-  // route every action and status update by PR number.
+  // route every action and status update by PR number. Its only action is a
+  // Tour that names the repo.
   const otherRepo = otherRepoOf(row, repo);
   const prUrl = githubPrUrl(otherRepo ?? repo, row.prNumber);
   const repoPill = otherRepo
@@ -693,11 +711,6 @@ function renderMyPrCard(
   const idAttr = otherRepo
     ? `data-repo="${esc(otherRepo)}"`
     : `data-pr="${row.prNumber}"`;
-  const actions = otherRepo
-    ? `<span class="no-actions" title="Dashboard actions only run against ${
-      esc(repo)
-    }">No dashboard actions for this repo</span>`
-    : renderTourControl(row);
   const preparation = row.fixPreparation?.status === "running"
     ? `<div class="fix-preparation fix-preparation-running">⟳ Preparing selected fixes… Replies remain queued in this browser.</div>`
     : "";
@@ -733,7 +746,7 @@ function renderMyPrCard(
           <a class="link-action" href="${
     esc(prUrl)
   }" target="_blank" rel="noopener">Open PR ↗</a>
-          ${actions}
+          ${renderTourControl(row, otherRepo)}
           ${renderIssueLinks(row.issueLinks)}
         </div>
       </article>`;
@@ -869,12 +882,21 @@ function renderPrNumber(
   return `<span class="pr-number">#${row.prNumber}${size}</span>`;
 }
 
+/**
+ * `otherRepo` is set for a card from another repo than the board's: its page
+ * is named by `tourPageKey`, and its button sends the repo with the PR number.
+ */
 function renderTourControl(
   row: { prNumber: number; tour?: TourStatus },
+  otherRepo?: string,
 ): string {
-  const href = `./tours/${row.prNumber}.html`;
+  const key = otherRepo
+    ? tourPageKey(otherRepo, row.prNumber)
+    : String(row.prNumber);
+  const href = `./tours/${esc(key)}.html`;
+  const repoArg = otherRepo ? `, '${escJs(otherRepo)}'` : "";
   const fire = (label: string) =>
-    `<button class="pbtn pbtn-tour" onclick="fireTour(${row.prNumber}, this)">${label}</button>`;
+    `<button class="pbtn pbtn-tour" onclick="fireTour(${row.prNumber}, this${repoArg})">${label}</button>`;
   const body = row.tour === "ready"
     ? `<a class="link-action" href="${href}" target="_blank" rel="noopener">🧭 Open tour</a>`
     : row.tour === "building"
@@ -886,9 +908,12 @@ function renderTourControl(
     : row.tour === "failed"
     ? fire("🧭 Retry tour")
     : fire("🧭 Tour");
+  const keyAttr = otherRepo
+    ? ` data-tour-key="${esc(tourStateKey(otherRepo, row.prNumber))}"`
+    : "";
   return `<span class="tour-actions" data-tour-state="${
     row.tour ?? "none"
-  }">${body}</span>`;
+  }"${keyAttr}>${body}</span>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1228,7 +1253,6 @@ const STYLE = String.raw`
   .pill-reason-changed{border-color:var(--amber);color:var(--amber);font-size:.72rem}
   .pill-stack-pos{background:transparent;border-color:var(--line);color:var(--muted);font-size:.66rem;padding:.15rem .5rem}
   .pill-repo{background:transparent;border-color:var(--cyan);color:var(--cyan);font-size:.66rem;padding:.15rem .5rem}
-  .no-actions{color:var(--muted);font-size:.72rem}
 
   section.lane{margin-top:2.1rem}
   section.lane h2{font-size:1.15rem;font-weight:800;margin:0 0 .9rem;letter-spacing:-0.01em;display:flex;align-items:center;gap:.5rem}
@@ -1590,18 +1614,21 @@ const SCRIPT = String.raw`
   var tourPendingByPr = {};
   var TOUR_PENDING_MESSAGE = 'Building tour… about 3 minutes. This card links to it when it is ready.';
 
-  async function fireTour(prNumber, btn) {
-    var card = cardFor(prNumber);
+  // repo is set only for a card from another repo; it has no data-pr, so
+  // its card comes from the button and its pending state is keyed repo#pr.
+  async function fireTour(prNumber, btn, repo) {
+    var card = repo ? (btn && btn.closest('.card')) : cardFor(prNumber);
+    var tourKey = repo ? repo + '#' + prNumber : String(prNumber);
     if (btn) { btn.disabled = true; }
     setResult(card, 'Requesting tour…', 'pending');
     try {
-      var result = await postHook('tour', JSON.stringify({ prNumber: prNumber }));
+      var result = await postHook('tour', JSON.stringify(repo ? { prNumber: prNumber, repo: repo } : { prNumber: prNumber }));
       if (!result.ok) {
         setResult(card, humanizeHookError(result.status, result.text), 'error');
         if (btn) { btn.disabled = false; }
         return;
       }
-      tourPendingByPr[prNumber] = Date.now();
+      tourPendingByPr[tourKey] = Date.now();
       setResult(card, TOUR_PENDING_MESSAGE, 'pending');
     } catch (e) {
       setResult(card, 'Request error: ' + (e && e.message ? e.message : String(e)), 'error');
@@ -1611,20 +1638,21 @@ const SCRIPT = String.raw`
 
   function restoreTourStatuses(root) {
     if (!root) return;
-    var cards = root.querySelectorAll('.card[data-pr]');
-    for (var i = 0; i < cards.length; i++) {
-      var prNumber = cards[i].getAttribute('data-pr') || '';
-      var since = tourPendingByPr[prNumber];
+    var controls = root.querySelectorAll('.card [data-tour-state]');
+    for (var i = 0; i < controls.length; i++) {
+      var control = controls[i];
+      var card = control.closest('.card');
+      var tourKey = control.getAttribute('data-tour-key') || card.getAttribute('data-pr') || '';
+      var since = tourPendingByPr[tourKey];
       if (!since) continue;
-      var control = cards[i].querySelector('[data-tour-state]');
-      var serverState = control ? control.getAttribute('data-tour-state') : 'none';
+      var serverState = control.getAttribute('data-tour-state') || 'none';
       if (Date.now() - since > 6 * 60 * 1000 || serverState === 'building' || serverState === 'ready') {
-        delete tourPendingByPr[prNumber];
+        delete tourPendingByPr[tourKey];
         continue;
       }
-      var btn = control ? control.querySelector('button') : null;
+      var btn = control.querySelector('button');
       if (btn) { btn.disabled = true; }
-      setResult(cards[i], TOUR_PENDING_MESSAGE, 'pending');
+      setResult(card, TOUR_PENDING_MESSAGE, 'pending');
     }
   }
 
@@ -2705,6 +2733,8 @@ export type TourStatus = "building" | "ready" | "stale" | "failed";
 
 export interface TourState {
   prNumber: number;
+  /** Set for a PR in another repo than the board's; its pages are named by `tourPageKey`. */
+  repo?: string;
   /** Head SHAs (first 12 characters) that have a rendered tour page. */
   pageShas: string[];
   /** The latest pr-tour workflow run for this PR, if any. */
@@ -2739,8 +2769,14 @@ export function enrichBoardWithTours(
   nowMs: number,
 ): PrBoard | null {
   if (!board) return null;
-  const byPr = new Map(states.map((state) => [state.prNumber, state]));
-  // Tour pages and runs are keyed by PR number within board.repo.
+  // A state without a repo is board.repo's; match each row on repo and number.
+  const byKey = new Map(states.map((state) => [
+    tourStateKey(
+      state.repo && state.repo !== board.repo ? state.repo : undefined,
+      state.prNumber,
+    ),
+    state,
+  ]));
   const withTour = <
     R extends {
       prNumber: number;
@@ -2751,10 +2787,9 @@ export function enrichBoardWithTours(
   >(
     row: R,
   ): R => {
-    if (otherRepoOf(row, board.repo)) return row;
     const tour = tourStatusFor(
       row.headSha ?? "",
-      byPr.get(row.prNumber),
+      byKey.get(tourStateKey(otherRepoOf(row, board.repo), row.prNumber)),
       nowMs,
     );
     return tour ? { ...row, tour } : row;
