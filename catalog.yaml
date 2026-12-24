@@ -1308,6 +1308,16 @@ packages:
     source:
       repo: 'git@github.com:meagerfindings/swamp-valetudo.git'
       ref: 63277cb1311aafda5e4a357b085f1b8ca4c47683
+  - name: '@mgreten/vault-bible-linker'
+    path: packages/vault-bible-linker
+    manifest: packages/vault-bible-linker/manifest.yaml
+    version: 2026.12.24.1
+    contentHash: 'sha256:d8fba97a51c620178ad904937be667d885963a409ea53f29bc85b29ac5b4d697'
+    tests: deterministic
+    dependsOn: []
+    source:
+      repo: 'https://github.com/meagerfindings/mgreten-swamp-extensions'
+      ref: fb48a910ec446ad4e4f0cd0658cb494eb76b2d21
   - name: '@mgreten/weekly-decision-queue'
     path: packages/weekly-decision-queue
     manifest: packages/weekly-decision-queue/manifest.yaml
