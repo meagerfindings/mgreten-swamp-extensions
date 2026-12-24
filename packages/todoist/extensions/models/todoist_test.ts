@@ -149,6 +149,99 @@ Deno.test("createTask exposes and forwards parentId for subtasks", async () => {
   }
 });
 
+Deno.test("updateTask forwards only order, including zero, and normalizes the result", async () => {
+  const originalFetch = globalThis.fetch;
+  const orders = [5, 0, -2147483648, 2147483647];
+  const requests: Array<{ url: string; init?: RequestInit }> = [];
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+    requests.push({ url: String(input), init });
+    const body = JSON.parse(String(init?.body));
+    return Promise.resolve(
+      Response.json(rawTask({
+        child_order: body.child_order,
+        content: "Existing title",
+        description: "Keep this description",
+        labels: ["example"],
+        due: { string: "tomorrow", date: "2027-01-02", is_recurring: false },
+      })),
+    );
+  };
+  const written: Record<string, unknown>[] = [];
+  try {
+    for (const order of orders) {
+      const args = { taskId: "task-id", order };
+      assert(
+        model.methods.updateTask.arguments.safeParse(args).success,
+        "order rejected",
+      );
+      await model.methods.updateTask.execute(args, {
+        globalArgs: { apiToken: "token" },
+        logger: { info: (_message: string): void => {} },
+        writeResource: (
+          _spec: string,
+          _instance: string,
+          data: Record<string, unknown>,
+        ) => {
+          written.push(data);
+          return Promise.resolve({});
+        },
+      });
+    }
+    assert(requests.length === orders.length, "unexpected request count");
+    assert(written.length === orders.length, "unexpected resource count");
+    for (const [index, order] of orders.entries()) {
+      assert(requests[index].init?.method === "POST", "wrong HTTP method");
+      assert(
+        new URL(requests[index].url).pathname === "/api/v1/tasks/task-id",
+        "wrong path",
+      );
+      assert(
+        String(requests[index].init?.body) ===
+          JSON.stringify({ child_order: order }),
+        "unexpected update fields",
+      );
+      assert(written[index].order === order, "response order not normalized");
+      assert(
+        model.resources.task.schema.safeParse(written[index]).success,
+        "written task failed resource schema",
+      );
+      assert(
+        written[index].content === "Existing title" &&
+          written[index].description === "Keep this description" &&
+          written[index].dueDate === "2027-01-02" &&
+          JSON.stringify(written[index].labels) === '["example"]',
+        "non-order fields were not retained",
+      );
+    }
+    for (const order of [1.5, -2147483649, 2147483648]) {
+      assert(
+        !model.methods.updateTask.arguments.safeParse({
+          taskId: "task-id",
+          order,
+        }).success,
+        "invalid order accepted",
+      );
+    }
+    globalThis.fetch = () =>
+      Promise.resolve(new Response("Forbidden", { status: 403 }));
+    let failure = "";
+    try {
+      await model.methods.updateTask.execute({ taskId: "task-id", order: 7 }, {
+        globalArgs: { apiToken: "token" },
+        logger: { info: (_message: string): void => {} },
+        writeResource: () => {
+          throw new Error("Failed update must not write a task");
+        },
+      });
+    } catch (error) {
+      failure = String(error);
+    }
+    assert(failure.includes("403"), "API failure was hidden or wrote a task");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 Deno.test("live preflight verifies Todoist connectivity for every mutation", async () => {
   const check = model.checks["todoist-connectivity"];
   const expectedMethods = [
@@ -1047,7 +1140,7 @@ Deno.test("failed write batches settle before rejecting and stop later batches",
 });
 
 Deno.test("model upgrade chain reaches the current version", () => {
-  assert(model.version === "2026.07.29.1", "model version was not bumped");
+  assert(model.version === "2026.12.24.1", "model version was not bumped");
   assert(
     model.upgrades.some((upgrade) => upgrade.toVersion === model.version),
     "upgrade chain does not reach the model version",

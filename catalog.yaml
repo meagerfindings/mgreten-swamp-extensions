@@ -1231,8 +1231,8 @@ packages:
   - name: '@mgreten/todoist'
     path: packages/todoist
     manifest: packages/todoist/extensions/models/manifest.yaml
-    version: 2026.11.03.1
-    contentHash: 'sha256:1b2e528a3613c68ee77dc73961fe12ef1409ea56db6a75c47596c1895eca1f2b'
+    version: 2026.12.24.1
+    contentHash: 'sha256:baad528be16e6c71b05006ce2f9dbe6bd1a6ef48986c8b52d3ade040b7ad68ca'
     tests: deterministic
     dependsOn: []
     source:

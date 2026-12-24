@@ -90,7 +90,7 @@ function client(context: MethodContext) {
 /** Typed Todoist model with task, project, and task-comment resources. */
 export const model = {
   type: "@mgreten/todoist",
-  version: "2026.07.29.1",
+  version: "2026.12.24.1",
   upgrades: [
     {
       toVersion: "2026.07.23.1",
@@ -128,6 +128,13 @@ export const model = {
       toVersion: "2026.07.29.1",
       description:
         "Add fan-out task moves and document clearing labels; no stored changes",
+      upgradeAttributes: (
+        old: Record<string, unknown>,
+      ): Record<string, unknown> => old,
+    },
+    {
+      toVersion: "2026.12.24.1",
+      description: "Allow task order updates; no stored argument changes",
       upgradeAttributes: (
         old: Record<string, unknown>,
       ): Record<string, unknown> => old,
@@ -296,6 +303,8 @@ export const model = {
         priority: z.number().int().min(1).max(4).optional().describe(
           "New priority",
         ),
+        order: z.number().int().min(-2147483648).max(2147483647).optional()
+          .describe("New position in the current scope"),
         dueString: z.string().optional().describe("New due date"),
       }),
       execute: (args: unknown, context: unknown): Promise<MethodResult> =>
@@ -308,6 +317,7 @@ export const model = {
             description?: string;
             labels?: string;
             priority?: number;
+            order?: number;
             dueString?: string;
           },
         ),

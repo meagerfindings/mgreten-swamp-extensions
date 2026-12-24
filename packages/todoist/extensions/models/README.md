@@ -9,11 +9,12 @@ workflows and review agents.
 
 ```bash
 swamp extension pull @mgreten/todoist
-swamp vault put todoist-secrets TODOIST_API_TOKEN <your-token>
+swamp vault put todoist-secrets TODOIST_API_TOKEN
 ```
 
-Create a model whose `apiToken` global argument references the `TODOIST_API_TOKEN`
-secret in that vault. Keep the token in a vault expression; never put it in a model
+The vault command prompts for the token. Create a model whose `apiToken` global
+argument is `${{ vault.get("todoist-secrets", "TODOIST_API_TOKEN") }}`.
+Keep the token in a vault expression; never put it in a model
 definition or task comment. Personal API tokens are supported. OAuth tokens need
 Todoist's `data:read_write` scope, plus `data:delete` when using `deleteTask`.
 
@@ -48,6 +49,7 @@ swamp model method run my-todoist createTask \
   --input requestId="<stable-uuid>"
 swamp model method run my-todoist updateTask --input taskId="<task-id>" --input priority=4
 swamp model method run my-todoist updateTask --input taskId="<task-id>" --input labels=""
+swamp model method run my-todoist updateTask --input taskId="<task-id>" --input order=1
 swamp model method run my-todoist moveTasks \
   --input 'moves=[{"taskId":"<task-id>","sectionId":"<section-id>"}]'
 swamp model method run my-todoist completeTask --input taskId="<task-id>"
@@ -80,7 +82,12 @@ read authentication before every mutation. It does not prove that a token has ea
 mutation-specific permission. `moveTasks` accepts up to 100 moves in one model
 execution and requires exactly one destination (`projectId`, `sectionId`, or
 `parentId`) per task. Passing an empty `labels` string to `updateTask` removes every
-label from that task. This is an independent integration and is not
+label from that task. Its optional `order` sets Todoist's `child_order` within the
+task's current project/section/parent scope without moving or recreating the task.
+Use Todoist's manual/default sort to see this order; date or priority sorting can
+override it. Updating several tasks is not atomic: read back their order after
+the last update, and reconcile current state before retrying a failed request.
+This is an independent integration and is not
 created by, affiliated with, or supported by Doist.
 
 ## License

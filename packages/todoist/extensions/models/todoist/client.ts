@@ -71,6 +71,7 @@ export interface UpdateTaskInput {
   description?: string;
   labels?: string[];
   priority?: number;
+  order?: number;
   dueString?: string;
   dueLang?: string;
   assigneeId?: string;
@@ -475,6 +476,7 @@ export function buildTodoistClient(apiToken: string): TodoistClient {
       if (input.description !== undefined) body.description = input.description;
       if (input.labels !== undefined) body.labels = input.labels;
       if (input.priority !== undefined) body.priority = input.priority;
+      if (input.order !== undefined) body.child_order = input.order;
       if (input.dueString !== undefined) body.due_string = input.dueString;
       if (input.dueLang !== undefined) body.due_lang = input.dueLang;
       if (input.assigneeId !== undefined) {

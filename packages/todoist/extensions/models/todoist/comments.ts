@@ -165,6 +165,9 @@ export async function createComment(
   context: MethodContext,
   args: { taskId: string; content: string },
 ): Promise<MethodResult> {
+  context.logger.info("Creating Todoist task comment", {
+    taskId: args.taskId.split(context.globalArgs.apiToken).join("[REDACTED]"),
+  });
   const comment = await createTaskComment(
     context.globalArgs.apiToken,
     args.taskId,

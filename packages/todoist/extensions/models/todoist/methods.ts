@@ -243,6 +243,7 @@ export async function updateTask(
     description?: string;
     labels?: string;
     priority?: number;
+    order?: number;
     dueString?: string;
   },
 ): Promise<MethodResult> {
@@ -253,6 +254,7 @@ export async function updateTask(
     input.labels = args.labels.split(",").map((l) => l.trim()).filter(Boolean);
   }
   if (args.priority !== undefined) input.priority = args.priority;
+  if (args.order !== undefined) input.order = args.order;
   if (args.dueString !== undefined) input.dueString = args.dueString;
   context.logger.info("Updating Todoist task {taskId}", {
     taskId: logValue(args.taskId, context),
