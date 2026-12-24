@@ -953,6 +953,16 @@ packages:
     source:
       repo: 'git@github.com:meagerfindings/swamp-product-lineage.git'
       ref: 207fe5ecdb24484bef4634f7fde5288ac4f16937
+  - name: '@mgreten/prusa'
+    path: packages/prusa
+    manifest: packages/prusa/manifest.yaml
+    version: 2026.12.24.1
+    contentHash: 'sha256:4c67f0a4a9c9755671420272128c416d730b0b8ea803c072b6626810bbad3280'
+    tests: deterministic
+    dependsOn: []
+    source:
+      repo: 'https://github.com/meagerfindings/mgreten-swamp-extensions'
+      ref: 38cfb128882f5602bfeab54f6a23b05a6cbb91c6
   - name: '@mgreten/public-draft-check'
     path: packages/public-draft-check
     manifest: packages/public-draft-check/manifest.yaml
