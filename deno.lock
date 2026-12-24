@@ -26,6 +26,7 @@
     "npm:@marcbachmann/cel-js@7.6.1": "7.6.1",
     "npm:@modelcontextprotocol/sdk@1.32.2": "1.32.2_zod@4.6.7",
     "npm:fast-xml-parser@4.5.7": "4.5.7",
+    "npm:fflate@0.8.3": "0.8.3",
     "npm:mqtt@5.15.2": "5.15.2",
     "npm:sanitize-html@2.17.6": "2.17.6",
     "npm:yaml@2.8.0": "2.8.0",
@@ -33,6 +34,7 @@
     "npm:zod@4.0.17": "4.0.17",
     "npm:zod@4.1.12": "4.1.12",
     "npm:zod@4.4.3": "4.4.3",
+    "npm:zod@4.6.7": "4.6.7",
     "npm:zod@^4.3.6": "4.6.7"
   },
   "jsr": {
@@ -2226,6 +2228,9 @@
         "strnum@2.4.2"
       ],
       "bin": true
+    },
+    "fflate@0.8.3": {
+      "integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
     },
     "finalhandler@2.1.1": {
       "integrity": "sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==",

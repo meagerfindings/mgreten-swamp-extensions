@@ -1,6 +1,24 @@
 {
   "entries": [
     {
+      "rule": "url-credentials",
+      "path": "packages/prusa/prusaslicer_test.ts",
+      "fingerprint": "sha256:a28b8176f573",
+      "reason": "Synthetic loopback URL tests rejection of embedded credentials; no real credential (review 2026-12-24)"
+    },
+    {
+      "rule": "generic-secret-assignment",
+      "path": "packages/prusa/prusaslicer_test.ts",
+      "fingerprint": "sha256:e4a7296426c1",
+      "reason": "Readable synthetic token verifies credentials never persist in results (review 2026-12-24)"
+    },
+    {
+      "rule": "lan-hostname",
+      "path": "packages/prusa/prusa_printer_test.ts",
+      "fingerprint": "sha256:4187eeddeb9b",
+      "reason": "Synthetic printer.local hostname is handled by an injected test transport; no real network request (review 2026-12-24)"
+    },
+    {
       "rule": "rfc1918-ip",
       "path": "packages/better-stack-read/extensions/models/better_stack_read_test.ts",
       "fingerprint": "sha256:26702f5a55cf",

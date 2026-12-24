@@ -1,0 +1,22 @@
+manifestVersion: 1
+name: "@mgreten/prusa"
+version: "2026.12.24.1"
+description: "Local PrusaSlicer preparation and guarded PrusaLink printer control."
+license: MIT
+repository: "https://github.com/meagerfindings/mgreten-swamp-extensions"
+paths:
+  base: manifest
+models:
+  - prusaslicer.ts
+  - prusa_printer.ts
+additionalFiles:
+  - README.md
+  - LICENSE.txt
+platforms:
+  - darwin-aarch64
+  - linux-x86_64
+  - linux-aarch64
+labels:
+  - 3d-printing
+  - prusa
+  - mcp
