@@ -8,8 +8,6 @@ paths:
   base: manifest
 models:
   - bible_linker.ts
-binaries:
-  - bible_verse_linker.py
 additionalFiles:
   - README.md
   - LICENSE.txt

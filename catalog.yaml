@@ -1312,7 +1312,7 @@ packages:
     path: packages/vault-bible-linker
     manifest: packages/vault-bible-linker/manifest.yaml
     version: 2026.12.24.1
-    contentHash: 'sha256:51f19885634f10ecfc3cba28f6e59211b8623f6b3593bc29f4f1ce9df114b5ac'
+    contentHash: 'sha256:d8fba97a51c620178ad904937be667d885963a409ea53f29bc85b29ac5b4d697'
     tests: deterministic
     dependsOn: []
     source:

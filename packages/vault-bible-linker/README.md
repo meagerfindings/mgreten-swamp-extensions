@@ -2,7 +2,7 @@
 
 `@mgreten/vault-bible-linker` verifies Bible citations against an existing local Markdown Bible. It previews Obsidian verse links and reads passages without changing source notes or downloading Bible text.
 
-Requires Python 3.9+ on PATH and a local Bible arranged as `<bibleRoot>/<Book>/<Book> <Chapter>.md`, with verses under headings such as `###### 16`. Book names use English canonical names, including `Psalms` and `Song of Solomon`. This convention follows [Bible Linker by Jakub Kuchejda](https://github.com/kuchejak/obsidian-bible-linker-plugin); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for credit and the upstream MIT notice.
+Runs directly in Swamp's TypeScript runtime, with no Python dependency or subprocesses. Supply a local Bible arranged as `<bibleRoot>/<Book>/<Book> <Chapter>.md`, with verses under headings such as `###### 16`. Book names use English canonical names, including `Psalms` and `Song of Solomon`. This convention follows [Bible Linker by Jakub Kuchejda](https://github.com/kuchejak/obsidian-bible-linker-plugin); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for credit and the upstream MIT notice.
 
 ## Install and configure
 
@@ -14,7 +14,7 @@ swamp vault put bible-linker BIBLE_ROOT
 swamp behavior create @mgreten/vault-bible-linker bible-linker
 ```
 
-Enter the absolute Obsidian vault root for `VAULT_ROOT` and the absolute Bible folder for `BIBLE_ROOT` when prompted. The Bible folder must be inside that vault. These values are configuration, stored in Swamp Vault so each installation supplies its own paths. The Python helper ships with the extension; no separate script location is needed.
+Enter the absolute Obsidian vault root for `VAULT_ROOT` and the absolute Bible folder for `BIBLE_ROOT` when prompted. The Bible folder must be inside that vault. These values are configuration, stored in Swamp Vault so each installation supplies its own paths. No script location is needed.
 
 Set the created definition's global arguments:
 
@@ -38,13 +38,12 @@ Both methods write one `result` resource through Swamp, retained for seven days 
 
 Supported references include full names, common abbreviations, same-chapter ranges using hyphens or en dashes, and single-chapter forms such as `Jude 3`. Chapter-only references, cross-chapter ranges, and verse lists are unsupported. Existing wiki links, common Markdown links, code, YAML frontmatter, comments, and HTML tags are left unchanged. This is a conservative text processor, not a complete Markdown parser. Short chapter links assume unique chapter-note basenames within the vault.
 
-The helper reads only the selected chapter under the configured Bible folder, rejects resolved chapter paths outside the vault or Bible folder, and never writes source notes. It runs with isolated Python imports, without bytecode writes, and a 30-second subprocess timeout. A hostile filesystem changing symlinks during a read is outside this local-user tool's threat model.
+The extension reads only the selected chapter under the configured Bible folder, rejects resolved chapter paths outside the vault or Bible folder, and never writes source notes. Reads respect Swamp cancellation; a cancelled operation writes no result. A hostile filesystem changing symlinks during a read is outside this local-user tool's threat model.
 
 ## Test
 
 ```sh
-python3 -B -m unittest discover -s packages/vault-bible-linker -p 'test_*.py'
-deno test -A packages/vault-bible-linker/bible_linker_test.ts
+deno test --allow-read --allow-write --deny-run --deny-net packages/vault-bible-linker/bible_linker_test.ts
 ```
 
-Tests use synthetic verse text only. The adapter and Python implementation are MIT licensed; Bible translations retain their own licenses and are not distributed here.
+Tests use synthetic verse text only and run with subprocesses and network access denied. The implementation is MIT licensed; Bible translations retain their own licenses and are not distributed here.

@@ -1,6 +1,6 @@
 # Bible Linker attribution and licenses
 
-The Swamp adapter `@mgreten/vault-bible-linker` bundles an independent Python linker. Its verified-reference methods and Swamp adapter were written after reviewing the Obsidian plugin's behavior. They do not import or copy its compiled JavaScript. This package does not modify the plugin.
+The Swamp extension `@mgreten/vault-bible-linker` implements a native TypeScript linker. Its verified-reference methods were written independently after reviewing the Obsidian plugin's behavior. They do not import or copy its compiled JavaScript. This package does not modify the plugin.
 
 Credit: **Bible Linker by Jakub Kuchejda**, https://github.com/kuchejak/obsidian-bible-linker-plugin. Its chapter-note and verse-heading convention informed this integration. The installed plugin is version **1.5.11**, release commit [3c587e4](https://github.com/kuchejak/obsidian-bible-linker-plugin/commit/3c587e4). Safari verification on December 24, 2026 found the same MIT license at [1.5.11](https://raw.githubusercontent.com/kuchejak/obsidian-bible-linker-plugin/1.5.11/LICENSE) and [main](https://raw.githubusercontent.com/kuchejak/obsidian-bible-linker-plugin/main/LICENSE). The upstream notice is retained below for attribution and any future reuse of upstream code. This notice does not relicense unrelated vault files or claim this adapter is an official upstream product.
 
